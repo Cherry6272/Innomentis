@@ -53,6 +53,9 @@
       </ul>
 
       <div class="nav-actions">
+        <button class="btn secondary" type="button" data-customer-auth-btn onclick="window.StoreCart &amp;&amp; window.StoreCart.openAccountModal('account')" style="font-size: 0.85rem; padding: 0.55rem 0.9rem;">
+          👤 Sign In / Orders
+        </button>
         <button class="btn header-cart-btn" type="button" onclick="window.StoreCart &amp;&amp; window.StoreCart.openCartDrawer()">
           🛒 Cart <span class="cart-count-badge">0</span>
         </button>
@@ -261,6 +264,7 @@
   <!-- Scripts -->
   <script src="script.js" defer></script>
   <script src="js/products-data.js" defer></script>
+  <script src="js/store-auth.js" defer></script>
   <script src="js/store-db.js" defer></script>
   <script src="js/store-cart.js" defer></script>
 
@@ -270,7 +274,7 @@
     let currentSearch = "";
     let currentSort = "featured";
 
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       // Handle URL query parameters (e.g. store.html?cat=Robotics+Kits)
       const params = new URLSearchParams(window.location.search);
       if (params.has("cat")) {
@@ -282,6 +286,8 @@
       }
 
       bindStoreCatalogueEvents();
+      renderProducts();
+      await window.StoreDB.fetchLiveCatalogFromSupabase();
       renderProducts();
     });
 

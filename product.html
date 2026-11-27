@@ -47,6 +47,9 @@
       </ul>
 
       <div class="nav-actions">
+        <button class="btn secondary" type="button" data-customer-auth-btn onclick="window.StoreCart &amp;&amp; window.StoreCart.openAccountModal('account')" style="font-size: 0.85rem; padding: 0.55rem 0.9rem;">
+          👤 Sign In / Orders
+        </button>
         <button class="btn header-cart-btn" type="button" onclick="window.StoreCart &amp;&amp; window.StoreCart.openCartDrawer()">
           🛒 Cart <span class="cart-count-badge">0</span>
         </button>
@@ -144,16 +147,26 @@
   <!-- Scripts -->
   <script src="script.js" defer></script>
   <script src="js/products-data.js" defer></script>
+  <script src="js/store-auth.js" defer></script>
   <script src="js/store-db.js" defer></script>
   <script src="js/store-cart.js" defer></script>
 
   <script>
     let selectedQuantity = 1;
 
-    document.addEventListener("DOMContentLoaded", () => {
+    document.addEventListener("DOMContentLoaded", async () => {
       const params = new URLSearchParams(window.location.search);
       const productId = params.get("id") || "beginner-robotics-kit";
 
+      renderProductDetails(productId);
+      const initialProduct = window.StoreDB.getProductById(productId);
+      if (initialProduct && window.StoreDB.trackStoreEvent) {
+        window.StoreDB.trackStoreEvent("product_view", {
+          product_id: initialProduct.id,
+          product_name: initialProduct.name
+        });
+      }
+      await window.StoreDB.fetchLiveCatalogFromSupabase();
       renderProductDetails(productId);
     });
 

@@ -5,6 +5,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#02375a" />
+  <meta name="robots" content="noindex, nofollow" />
   <title>Admin Dashboard — Innomentis Store</title>
   <link rel="icon" href="images/in.png" />
   <link rel="stylesheet" href="styles.css" />
@@ -14,27 +15,36 @@
 
   <div id="admin-dashboard-app">
 
-    <!-- PASSCODE AUTHENTICATION OVERLAY -->
+    <!-- SUPABASE AUTHENTICATION OVERLAY -->
     <div id="admin-login-overlay" class="admin-login-overlay">
       <div class="admin-login-card">
         <div class="login-brand">
           <img src="images/in_logo.png" alt="Innomentis Logo" width="160" />
-          <h3>Store Admin Access</h3>
-          <p>Please enter the administrative passcode to access order verifications and store controls.</p>
+          <h3>Store Admin Sign In</h3>
+          <p>Sign in with your authorized Innomentis Supabase administrator account to manage orders, payments, and inventory.</p>
         </div>
 
         <form id="admin-login-form">
           <label>
-            <span>Admin Passcode</span>
-            <input type="password" id="admin_passcode" placeholder="Enter Passcode (Default: innomentis2025)" required
-              autofocus />
+            <span>Admin Email *</span>
+            <input type="email" id="admin_email" placeholder="contact@innomentis.in" autocomplete="username" required autofocus />
+          </label>
+
+          <label style="margin-top: 0.75rem; display: block;">
+            <span>Password *</span>
+            <input type="password" id="admin_password" placeholder="Enter your password" autocomplete="current-password" required />
           </label>
 
           <div id="login-error-msg" class="login-error" style="display: none;"></div>
+          <div id="login-success-msg" style="display: none; background: #dcfce7; color: #15803d; padding: 0.6rem; border-radius: var(--radius-sm); font-size: 0.85rem; margin-top: 0.75rem; text-align: center;"></div>
 
-          <button type="submit" class="btn primary" style="width: 100%; margin-top: 1rem;">
-            Unlock Admin Dashboard →
+          <button type="submit" id="admin-login-submit-btn" class="btn primary" style="width: 100%; margin-top: 1rem;">
+            Sign In to Admin Dashboard →
           </button>
+
+          <div style="text-align: center; margin-top: 0.9rem;">
+            <a href="#" id="admin-forgot-password" style="font-size: 0.85rem; color: var(--blue); font-weight: 600;">Forgot password?</a>
+          </div>
         </form>
       </div>
     </div>
@@ -51,7 +61,9 @@
           </div>
 
           <div class="admin-user-info">
-            <span>Logged in as <strong>Innomentis Admin</strong></span>
+            <span id="admin-realtime-badge" class="status-badge badge-info" style="margin-right: 0.5rem;">● Connecting Live...</span>
+            <span>Signed in as <strong id="admin-user-email">Admin</strong></span>
+            <button type="button" id="admin-refresh-btn" class="btn small secondary">↻ Refresh</button>
             <button type="button" id="admin-logout-btn" class="btn small secondary">Logout 🚪</button>
           </div>
         </div>
@@ -87,10 +99,10 @@
             </div>
 
             <div class="stat-card">
-              <div class="stat-icon">🚚</div>
+              <div class="stat-icon">💰</div>
               <div class="stat-data">
-                <h3 id="stat-shipped-orders">0</h3>
-                <span>Shipped / Delivered</span>
+                <h3 id="stat-verified-revenue">₹0</h3>
+                <span>Verified Revenue</span>
               </div>
             </div>
           </div>
@@ -98,7 +110,9 @@
           <!-- Navigation Tabs -->
           <div class="admin-tabs-bar">
             <button class="admin-tab-btn active" data-tab="tab-orders">📋 Orders &amp; Verifications</button>
-            <button class="admin-tab-btn" data-tab="tab-inventory">📦 Inventory &amp; Stock</button>
+            <button class="admin-tab-btn" data-tab="tab-analytics">📊 Real-Time Analytics</button>
+            <button class="admin-tab-btn" data-tab="tab-inventory">📦 Inventory &amp; Pricing</button>
+            <button class="admin-tab-btn" data-tab="tab-emails">✉️ Notification Logs</button>
             <button class="admin-tab-btn" data-tab="tab-settings">⚙️ UPI &amp; Store Settings</button>
           </div>
 
@@ -106,12 +120,12 @@
           <div id="tab-orders" class="admin-tab-content active">
 
             <div class="table-controls-bar">
-              <div class="search-box">
+              <div class="search-box" style="flex: 1;">
                 <input type="text" id="admin-order-search"
-                  placeholder="Search Order ID, Customer, UTR number, Email..." />
+                  placeholder="Search Order ID, Customer, UTR number, Email, Phone..." style="width: 100%;" />
               </div>
 
-              <div class="filter-box">
+              <div class="filter-box" style="display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;">
                 <label>Filter Status:</label>
                 <select id="admin-status-filter">
                   <option value="All">All Orders</option>
@@ -123,6 +137,7 @@
                   <option value="Delivered">Delivered</option>
                   <option value="Rejected">Rejected</option>
                 </select>
+                <button type="button" id="admin-export-csv-btn" class="btn small secondary">⬇ Export CSV</button>
               </div>
             </div>
 
@@ -135,19 +150,82 @@
                     <th>Date</th>
                     <th>Amount</th>
                     <th>UTR / Trans ID</th>
-                    <th>Payment Status</th>
+                    <th>Status</th>
                     <th>Action</th>
                   </tr>
                 </thead>
-                <tbody id="admin-orders-table-body">
-                  <!-- Rendered dynamically by StoreAdmin -->
-                </tbody>
+                <tbody id="admin-orders-table-body"></tbody>
               </table>
             </div>
 
           </div>
 
-          <!-- TAB 2: INVENTORY & STOCK -->
+          <!-- TAB 2: REAL-TIME ANALYTICS -->
+          <div id="tab-analytics" class="admin-tab-content">
+            <div class="admin-stats-grid" style="margin-bottom: 1.5rem;">
+              <div class="stat-card">
+                <div class="stat-icon">📅</div>
+                <div class="stat-data">
+                  <h3 id="analytics-today-orders">0</h3>
+                  <span>Orders Today</span>
+                </div>
+              </div>
+              <div class="stat-card stat-confirmed">
+                <div class="stat-icon">📈</div>
+                <div class="stat-data">
+                  <h3 id="analytics-today-revenue">₹0</h3>
+                  <span>Revenue Today</span>
+                </div>
+              </div>
+              <div class="stat-card stat-pending">
+                <div class="stat-icon">⏳</div>
+                <div class="stat-data">
+                  <h3 id="analytics-pending-value">₹0</h3>
+                  <span>Pending Verification Value</span>
+                </div>
+              </div>
+              <div class="stat-card">
+                <div class="stat-icon">🧾</div>
+                <div class="stat-data">
+                  <h3 id="analytics-aov">₹0</h3>
+                  <span>Average Order Value</span>
+                </div>
+              </div>
+            </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1.5rem; margin-bottom: 1.5rem;">
+              <div class="admin-settings-card" style="margin: 0;">
+                <h3 style="margin-bottom: 1rem;">Order Status Breakdown</h3>
+                <div id="analytics-status-breakdown"></div>
+              </div>
+
+              <div class="admin-settings-card" style="margin: 0;">
+                <h3 style="margin-bottom: 0.5rem;">Live Storefront Funnel (Last 30 Days)</h3>
+                <p style="font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1rem;">Real customer actions streamed from product pages, cart, and checkout.</p>
+                <div id="analytics-funnel-breakdown"></div>
+              </div>
+            </div>
+
+            <div class="admin-table-wrapper">
+              <div style="padding: 1rem 1.25rem; border-bottom: 1px solid var(--bg-subtle); display: flex; justify-content: space-between; align-items: center;">
+                <h3 style="margin: 0; font-size: 1.1rem;">Top Selling Products</h3>
+                <span id="analytics-last-updated" style="font-size: 0.8rem; color: var(--text-muted);">Live</span>
+              </div>
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>SKU</th>
+                    <th>Product Name</th>
+                    <th>Units Sold</th>
+                    <th>Total Revenue</th>
+                  </tr>
+                </thead>
+                <tbody id="analytics-top-products-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 3: INVENTORY & STOCK -->
           <div id="tab-inventory" class="admin-tab-content">
             <div class="admin-table-wrapper">
               <table class="admin-table">
@@ -156,23 +234,38 @@
                     <th>SKU</th>
                     <th>Product Name</th>
                     <th>Category</th>
-                    <th>Price</th>
+                    <th>Price (₹)</th>
                     <th>Availability Status</th>
                   </tr>
                 </thead>
-                <tbody id="admin-inventory-table-body">
-                  <!-- Rendered dynamically by StoreAdmin -->
-                </tbody>
+                <tbody id="admin-inventory-table-body"></tbody>
               </table>
             </div>
           </div>
 
-          <!-- TAB 3: UPI & STORE SETTINGS -->
+          <!-- TAB 3: EMAIL AUDIT LOGS -->
+          <div id="tab-emails" class="admin-tab-content">
+            <div class="admin-table-wrapper">
+              <table class="admin-table">
+                <thead>
+                  <tr>
+                    <th>Order ID</th>
+                    <th>Customer</th>
+                    <th>Subject</th>
+                    <th>Status</th>
+                    <th>Logged At</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-emails-table-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- TAB 4: UPI & STORE SETTINGS -->
           <div id="tab-settings" class="admin-tab-content">
             <div class="admin-settings-card">
               <h3>Configurable UPI Payment Settings</h3>
-              <p>Update your official Innomentis UPI ID. Changes apply immediately to the checkout QR code and payment
-                instructions.</p>
+              <p>Update your official Innomentis UPI ID. Changes sync to Supabase and apply immediately to checkout QR codes.</p>
 
               <form id="admin-settings-form">
                 <div class="form-row-2col">
@@ -181,7 +274,7 @@
                     <input type="text" id="setting_upi_id" placeholder="e.g. innomentis@upi" required />
                   </label>
                   <label>
-                    <span>Account / Receiver Name</span>
+                    <span>Account / Receiver Name *</span>
                     <input type="text" id="setting_upi_name" placeholder="e.g. Innomentis Robotics" required />
                   </label>
                 </div>
@@ -204,7 +297,9 @@
 
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js" defer></script>
   <script src="js/products-data.js" defer></script>
+  <script src="js/store-auth.js" defer></script>
   <script src="js/store-db.js" defer></script>
   <script src="js/store-admin.js" defer></script>
 </body>

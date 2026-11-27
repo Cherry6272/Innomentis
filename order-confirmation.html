@@ -56,73 +56,116 @@
   </footer>
 
   <script src="js/products-data.js" defer></script>
+  <script src="js/store-auth.js" defer></script>
   <script src="js/store-db.js" defer></script>
   <script>
-    document.addEventListener("DOMContentLoaded", () => {
-      const params = new URLSearchParams(window.location.search);
-      const orderId = params.get("id") || "INM-1024";
+    const escapeHtml = (str) =>
+      String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
 
-      const order = window.StoreDB.getOrderById(orderId);
+    async function renderOrderConfirmation() {
+      const params = new URLSearchParams(window.location.search);
+      const orderId = params.get("id");
       const wrapper = document.getElementById("confirmation-card-wrapper");
+
+      if (!orderId) {
+        wrapper.innerHTML = `
+          <div class="confirmation-card" style="text-align: center;">
+            <h2>Track Your Order</h2>
+            <p>Enter your Order Reference ID (e.g. INM-123456) to view live verification and dispatch status.</p>
+            <form id="lookup-order-form" style="max-width: 380px; margin: 1.5rem auto 0 auto; display: flex; gap: 0.5rem;">
+              <input type="text" id="lookup-order-input" placeholder="Order ID (e.g. INM-...)" required style="flex: 1; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: var(--radius-sm);" />
+              <button type="submit" class="btn primary">Track →</button>
+            </form>
+          </div>
+        `;
+        document.getElementById("lookup-order-form")?.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const val = document.getElementById("lookup-order-input")?.value.trim().replace(/^#/, "");
+          if (val) window.location.href = `order-confirmation.html?id=${encodeURIComponent(val)}`;
+        });
+        return;
+      }
+
+      const order = await window.StoreDB.fetchOrderByIdFromSupabase(orderId);
 
       if (!order) {
         wrapper.innerHTML = `
           <div class="confirmation-card" style="text-align: center;">
             <h2>Order Not Found</h2>
-            <p>We could not locate an order matching ID <strong>#${orderId}</strong>.</p>
+            <p>We could not locate an order matching ID <strong>#${escapeHtml(orderId)}</strong>.</p>
             <a href="store.html" class="btn primary" style="margin-top: 1.5rem;">Explore Robotics Store</a>
           </div>
         `;
         return;
       }
 
-      const isVerified = order.payment_status === "Payment Verified" || order.order_status === "Order Confirmed";
-      const isRejected = order.payment_status === "Rejected";
+      const status = order.order_status || order.payment_status || "Payment Verification Pending";
+      const isRejected = order.payment_status === "Rejected" || status === "Payment Rejected";
+      const isConfirmed = ["Order Confirmed", "Processing", "Shipped", "Delivered"].includes(status) || order.payment_status === "Payment Verified";
 
       let statusNotice = `
         <div class="notice-box notice-warning">
           <span class="notice-icon">⏳</span>
           <div>
             <h4>Payment Verification Pending</h4>
-            <p>Your payment details have been submitted successfully and are currently being verified by the Innomentis team. Once your payment is verified, you will receive an order confirmation by email.</p>
+            <p>Your payment details have been submitted and are being verified by the Innomentis team. Once verified, you will receive an order confirmation update.</p>
           </div>
         </div>
       `;
 
-      if (isVerified) {
-        statusNotice = `
-          <div class="notice-box notice-success">
-            <span class="notice-icon">✓</span>
-            <div>
-              <h4>Payment Verified &amp; Order Confirmed!</h4>
-              <p>Your payment has been successfully verified by the Innomentis team. Your order is now being processed for dispatch.</p>
-            </div>
-          </div>
-        `;
-      } else if (isRejected) {
+      if (isRejected) {
         statusNotice = `
           <div class="notice-box notice-danger">
             <span class="notice-icon">⚠️</span>
             <div>
               <h4>Payment Verification Unsuccessful</h4>
-              <p>We could not verify your payment transaction ID. ${order.rejection_reason ? 'Reason: ' + order.rejection_reason : 'Please contact Innomentis support.'}</p>
+              <p>We could not verify your payment transaction ID. ${order.rejection_reason ? "Reason: " + escapeHtml(order.rejection_reason) : "Please contact Innomentis support."}</p>
+            </div>
+          </div>
+        `;
+      } else if (isConfirmed) {
+        statusNotice = `
+          <div class="notice-box notice-success">
+            <span class="notice-icon">✓</span>
+            <div>
+              <h4>Status: ${escapeHtml(status)}</h4>
+              <p>Your payment has been verified by the Innomentis team.${order.tracking_number ? ` Dispatched via ${escapeHtml(order.courier_name || "Courier")} (Tracking: <strong>${escapeHtml(order.tracking_number)}</strong>).` : " Your order is progressing through fulfillment."}</p>
             </div>
           </div>
         `;
       }
 
-      const itemsHtml = order.items.map(item => `
+      const steps = ["Payment Verification Pending", "Order Confirmed", "Processing", "Shipped", "Delivered"];
+      const activeIdx = steps.indexOf(status);
+      const stepperHtml = !isRejected
+        ? `
+          <div style="display: flex; justify-content: space-between; gap: 0.5rem; margin: 1.5rem 0; flex-wrap: wrap;">
+            ${steps
+              .map((s, idx) => {
+                const done = activeIdx >= idx || (idx === 0);
+                return `<div style="flex: 1; min-width: 110px; text-align: center; padding: 0.5rem; border-radius: var(--radius-sm); background: ${done ? "#dcfce7" : "#f1f5f9"}; color: ${done ? "#15803d" : "#64748b"}; font-size: 0.75rem; font-weight: 700;">${done ? "✓ " : ""}${s === "Payment Verification Pending" ? "Submitted" : s}</div>`;
+              })
+              .join("")}
+          </div>
+        `
+        : "";
+
+      const itemsHtml = (order.items || []).map(item => `
         <div class="conf-item-row">
           <div>
-            <strong>${item.product_name}</strong>
-            <span class="qty-span">Qty: ${item.quantity} × ₹${item.price.toLocaleString('en-IN')}</span>
+            <strong>${escapeHtml(item.product_name)}</strong>
+            <span class="qty-span">Qty: ${item.quantity} × ₹${Number(item.price).toLocaleString('en-IN')}</span>
           </div>
-          <strong>₹${(item.quantity * item.price).toLocaleString('en-IN')}</strong>
+          <strong>₹${(item.quantity * Number(item.price)).toLocaleString('en-IN')}</strong>
         </div>
       `).join("");
 
       const waMsg = encodeURIComponent(
-        `Hello Innomentis! I have submitted Order #${order.order_id} for Student: ${order.customer_name}.\nTotal Amount: ₹${order.total_amount.toLocaleString('en-IN')}\nTransaction UTR: ${order.transaction_id}\nSchool: ${order.school || 'N/A'}\n\nPlease verify my payment.`
+        `Hello Innomentis! I have submitted Order #${order.order_id} for Student: ${order.customer_name}.\nTotal Amount: ₹${Number(order.total_amount).toLocaleString('en-IN')}\nTransaction UTR: ${order.transaction_id}\nSchool: ${order.school || 'N/A'}\n\nPlease verify my payment.`
       );
       const waUrl = `https://wa.me/919035079177?text=${waMsg}`;
 
@@ -130,34 +173,35 @@
         <div class="confirmation-card">
           <div class="confirmation-header">
             <div class="success-ring">📋</div>
-            <h2>Order Submitted Successfully</h2>
-            <div class="order-id-badge">Order Reference: <strong>#${order.order_id}</strong></div>
+            <h2>Order Reference #${escapeHtml(order.order_id)}</h2>
+            <div class="order-id-badge">Current Status: <strong>${escapeHtml(status)}</strong></div>
           </div>
 
           ${statusNotice}
+          ${stepperHtml}
 
           <div class="conf-section-grid" style="margin-top: 2rem;">
             <div class="conf-info-box">
               <h4>Student Information</h4>
-              <p><strong>Student Name:</strong> ${order.customer_name}</p>
-              <p><strong>Parent/Guardian:</strong> ${order.guardian_name || 'N/A'}</p>
-              <p><strong>School:</strong> ${order.school || 'N/A'}</p>
-              <p><strong>Email:</strong> ${order.email}</p>
-              <p><strong>Phone:</strong> ${order.phone}</p>
+              <p><strong>Student Name:</strong> ${escapeHtml(order.customer_name)}</p>
+              <p><strong>Parent/Guardian:</strong> ${escapeHtml(order.guardian_name || 'N/A')}</p>
+              <p><strong>School:</strong> ${escapeHtml(order.school || 'N/A')}</p>
+              <p><strong>Email:</strong> ${escapeHtml(order.email)}</p>
+              <p><strong>Phone:</strong> ${escapeHtml(order.phone)}</p>
             </div>
 
             <div class="conf-info-box">
               <h4>Payment Details</h4>
-              <p><strong>Transaction UTR ID:</strong> <code>${order.transaction_id}</code></p>
+              <p><strong>Transaction UTR ID:</strong> <code>${escapeHtml(order.transaction_id)}</code></p>
               <p><strong>Payment Method:</strong> UPI Transfer</p>
               <p><strong>Submission Date:</strong> ${new Date(order.created_at).toLocaleString('en-IN')}</p>
-              <p><strong>Total Amount:</strong> <span class="price-highlight">₹${order.total_amount.toLocaleString('en-IN')}</span></p>
+              <p><strong>Total Amount:</strong> <span class="price-highlight">₹${Number(order.total_amount).toLocaleString('en-IN')}</span></p>
             </div>
           </div>
 
           <div class="conf-info-box" style="margin-top: 1.5rem;">
             <h4>Delivery Address</h4>
-            <p>${order.address}, ${order.city}, ${order.state} - ${order.pincode}</p>
+            <p>${escapeHtml(order.address)}, ${escapeHtml(order.city)}, ${escapeHtml(order.state)} - ${escapeHtml(order.pincode)}</p>
           </div>
 
           <div class="conf-items-box" style="margin-top: 1.5rem;">
@@ -165,7 +209,7 @@
             ${itemsHtml}
             <div class="conf-total-row">
               <span>Total Paid:</span>
-              <span>₹${order.total_amount.toLocaleString('en-IN')}</span>
+              <span>₹${Number(order.total_amount).toLocaleString('en-IN')}</span>
             </div>
           </div>
 
@@ -173,12 +217,15 @@
             <a href="${waUrl}" target="_blank" class="btn" style="background: #25D366; color: white; font-weight: 700; border: none; padding: 0.8rem 1.5rem; font-size: 1.05rem; display: inline-flex; align-items: center; gap: 0.5rem; border-radius: var(--radius-md);">
               💬 Send Details on WhatsApp (+91 90350 79177)
             </a>
+            <button type="button" onclick="renderOrderConfirmation()" class="btn secondary">↻ Refresh Status</button>
             <a href="store.html" class="btn primary">Continue Shopping</a>
             <button onclick="window.print()" class="btn secondary">Print Receipt 🖨️</button>
           </div>
         </div>
       `;
-    });
+    }
+
+    document.addEventListener("DOMContentLoaded", renderOrderConfirmation);
   </script>
 </body>
 </html>

@@ -3081,6 +3081,38 @@ ul, ol {
   box-shadow: 0 25px 50px rgba(0,0,0,0.3);
 }
 
+.admin-login-card label,
+.admin-settings-card label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.admin-login-card label span,
+.admin-settings-card label span {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.admin-login-card input,
+.admin-settings-card input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1.5px solid rgba(226, 232, 240, 0.9);
+  font-family: inherit;
+  font-size: 0.95rem;
+  background: var(--bg-page);
+  outline: none;
+}
+
+.admin-login-card input:focus,
+.admin-settings-card input:focus {
+  border-color: var(--blue);
+  background: white;
+}
+
 .login-brand {
   text-align: center;
   margin-bottom: 2rem;
