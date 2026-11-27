@@ -141,29 +141,95 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   /* ==========================================================================
-     5. LEAD & DEMO FORM SUBMISSION (EXCLUDES STORE CHECKOUT)
+     5. LEAD, DEMO, CONTACT & NEWSLETTER FORM SUBMISSIONS
      ========================================================================== */
+  const ENQUIRY_EMAIL = "contact@innomentis.in";
+  const FORMSUBMIT_ENDPOINT = `https://formsubmit.co/ajax/${ENQUIRY_EMAIL}`;
+
+  const collectFormFields = (form) => {
+    const fields = {};
+    const names = [];
+    let emailVal = "";
+    let phoneVal = "";
+
+    form.querySelectorAll("input, select, textarea").forEach((el, idx) => {
+      const value = (el.value || "").trim();
+      if (!value) return;
+
+      const labelSpan = el.closest("label")?.querySelector("span")?.textContent;
+      const rawLabel = (labelSpan || el.placeholder || el.name || `field_${idx + 1}`)
+        .replace(/\*/g, "")
+        .trim();
+      const key = rawLabel.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
+
+      fields[rawLabel] = value;
+
+      if (el.type === "email" && !emailVal) emailVal = value;
+      if (el.type === "tel" && !phoneVal) phoneVal = value;
+      if (key.includes("name") && !key.includes("school")) names.push(value);
+    });
+
+    return {
+      fields,
+      nameVal: names.join(" ") || "Parent/Student",
+      emailVal,
+      phoneVal
+    };
+  };
+
+  const sendEnquiryEmail = async (subject, payload, replyTo) => {
+    try {
+      const body = {
+        _subject: subject,
+        _template: "table",
+        _captcha: "false",
+        page_url: window.location.href,
+        ...payload
+      };
+      if (replyTo) body._replyto = replyTo;
+
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify(body),
+        keepalive: true
+      });
+      return response.ok;
+    } catch (err) {
+      console.warn("Enquiry email dispatch notice:", err);
+      return false;
+    }
+  };
+
   document.querySelectorAll("form.lead-form, form.enquiry-form, form.contact-form").forEach((form) => {
-    form.addEventListener("submit", (e) => {
+    form.addEventListener("submit", async (e) => {
       e.preventDefault();
 
-      // Collect field values if present
-      const nameInput = form.querySelector("input[type='text'], input[placeholder*='Name']");
-      const phoneInput = form.querySelector("input[type='tel'], input[placeholder*='Phone']");
-      const nameVal = nameInput ? nameInput.value : "Parent/Student";
-      const phoneVal = phoneInput ? phoneInput.value : "";
-
-      const msg = `Hello Innomentis Team, I would like to book a demo/enquire about your robotics & AI programs. Name: ${nameVal}, Contact: ${phoneVal}`;
-      const whatsappUrl = `https://wa.me/919148206667?text=${encodeURIComponent(msg)}`;
-
-      // Open WhatsApp in new tab
-      window.open(whatsappUrl, "_blank");
-
-      // Submit feedback button state
+      const { fields, nameVal, emailVal, phoneVal } = collectFormFields(form);
       const submitBtn = form.querySelector("button[type='submit']");
+      const originalText = submitBtn ? submitBtn.textContent : "";
+
       if (submitBtn) {
-        const originalText = submitBtn.textContent;
-        submitBtn.textContent = "✓ Lead Submitted!";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending Enquiry...";
+      }
+
+      const detailLines = Object.entries(fields)
+        .map(([k, v]) => `${k}: ${v}`)
+        .join(", ");
+      const msg = `Hello Innomentis Team, I would like to book a demo/enquire about your robotics & AI programs. ${detailLines || `Name: ${nameVal}, Contact: ${phoneVal}`}`;
+      const whatsappUrl = `https://wa.me/919035079177?text=${encodeURIComponent(msg)}`;
+
+      // Open WhatsApp enquiry in new tab and deliver email enquiry to contact@innomentis.in
+      window.open(whatsappUrl, "_blank");
+      await sendEnquiryEmail(`New Website Enquiry — ${nameVal}`, fields, emailVal);
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "✓ Enquiry Sent!";
         submitBtn.style.background = "linear-gradient(135deg, #10b981 0%, #059669 100%)";
 
         setTimeout(() => {
@@ -172,6 +238,38 @@ document.addEventListener("DOMContentLoaded", () => {
           form.reset();
           const activeModal = form.closest(".lead-modal, .enquiry-modal");
           if (activeModal) closeModal(activeModal);
+        }, 2200);
+      }
+    });
+  });
+
+  document.querySelectorAll("form.footer-newsletter").forEach((form) => {
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const emailInput = form.querySelector("input[type='email']");
+      const subscriberEmail = emailInput ? emailInput.value.trim() : "";
+      if (!subscriberEmail) return;
+
+      const submitBtn = form.querySelector("button[type='submit']");
+      const originalText = submitBtn ? submitBtn.textContent : "→";
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "…";
+      }
+
+      await sendEnquiryEmail(
+        "New Newsletter Subscription — Innomentis",
+        { "Subscriber Email": subscriberEmail },
+        subscriberEmail
+      );
+
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = "✓";
+        setTimeout(() => {
+          submitBtn.textContent = originalText;
+          form.reset();
         }, 2200);
       }
     });

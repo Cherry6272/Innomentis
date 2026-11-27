@@ -17,7 +17,7 @@
     upi_id: "innomentis@upi",
     upi_name: "Innomentis Robotics",
     support_email: "contact@innomentis.in",
-    support_phone: "+91 91482 06667",
+    support_phone: "+91 90350 79177 / +91 78924 09038",
     currency: "INR",
     currency_symbol: "₹"
   };
@@ -344,10 +344,10 @@
         messageBody += `Exciting news! Your robotics order #${order.order_id} has been dispatched.\n\nIt is on its way to:\n${order.address}, ${order.city}, ${order.state} - ${order.pincode}\n\nExpect delivery in 2-4 business days.`;
       } else if (orderStatus === "Delivered") {
         subject = `✅ Order Delivered — Innomentis Order #${order.order_id}`;
-        messageBody += `Your Innomentis Order #${order.order_id} has been delivered successfully.\n\nWe hope you have an incredible time building and innovating! If you have any questions or need project guidance, reach us at contact@innomentis.in or +91 91482 06667.`;
+        messageBody += `Your Innomentis Order #${order.order_id} has been delivered successfully.\n\nWe hope you have an incredible time building and innovating! If you have any questions or need project guidance, reach us at contact@innomentis.in or +91 90350 79177 / +91 78924 09038.`;
       } else if (paymentStatus === "Rejected" || orderStatus === "Payment Rejected") {
         subject = `⚠️ Payment Verification Notice — Innomentis Order #${order.order_id}`;
-        messageBody += `We were unable to verify your payment transaction ID (${order.transaction_id}) for Order #${order.order_id}.\n\nReason: ${rejectionReason || "Transaction UTR could not be verified in bank records"}.\n\nPlease contact our support team at contact@innomentis.in or WhatsApp +91 91482 06667 with your payment screenshot so we can help resolve this promptly.`;
+        messageBody += `We were unable to verify your payment transaction ID (${order.transaction_id}) for Order #${order.order_id}.\n\nReason: ${rejectionReason || "Transaction UTR could not be verified in bank records"}.\n\nPlease contact our support team at contact@innomentis.in or WhatsApp +91 90350 79177 with your payment screenshot so we can help resolve this promptly.`;
       } else {
         subject = `Order Status Update — Innomentis Order #${order.order_id}: ${orderStatus}`;
         messageBody += `Your Order #${order.order_id} status has been updated to: "${orderStatus}".`;
