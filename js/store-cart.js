@@ -22,8 +22,89 @@
       this.initAccountAndTrackModals();
       this.updateCartBadges();
       this.updateAccountButtons();
+      this.handleAuthRedirectHash();
 
       window.addEventListener("innomentis:auth-changed", () => this.updateAccountButtons());
+    }
+
+    async handleAuthRedirectHash() {
+      if (!window.StoreAuth) return;
+      const hashData = window.StoreAuth.consumeAuthHashFromUrl();
+      if (!hashData) return;
+
+      if (hashData.type === "recovery") {
+        this.openRecoveryModal(hashData.access_token);
+      } else {
+        try {
+          await window.StoreAuth.restoreSessionFromHashToken(hashData);
+        } catch (e) {
+          console.warn("Session restore notice:", e);
+        }
+      }
+    }
+
+    openRecoveryModal(accessToken) {
+      const modal = document.getElementById("customer-account-modal");
+      const body = document.getElementById("customer-account-body");
+      if (!modal || !body) return;
+
+      body.innerHTML = `
+        <div class="modal-header-text">
+          <div class="eyebrow">Account Recovery</div>
+          <h3 id="account-modal-title">Set a New Password</h3>
+          <p>Enter a new password for your Innomentis Store account.</p>
+        </div>
+        <form id="cust-recovery-form" class="lead-form">
+          <label>
+            <span>New Password (min 6 chars) *</span>
+            <input type="password" id="cust-new-password" minlength="6" placeholder="Enter new password" required />
+          </label>
+          <label>
+            <span>Confirm New Password *</span>
+            <input type="password" id="cust-confirm-password" minlength="6" placeholder="Re-enter new password" required />
+          </label>
+          <div id="cust-recovery-msg" style="display:none; font-size:0.85rem;"></div>
+          <button type="submit" class="btn primary" style="width:100%;">Update Password &amp; Sign In →</button>
+        </form>
+      `;
+
+      modal.classList.add("is-visible");
+      modal.setAttribute("aria-hidden", "false");
+      document.body.classList.add("modal-open");
+
+      document.getElementById("cust-recovery-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById("cust-new-password")?.value || "";
+        const p2 = document.getElementById("cust-confirm-password")?.value || "";
+        const msgEl = document.getElementById("cust-recovery-msg");
+        const btn = e.target.querySelector("button[type='submit']");
+
+        if (p1 !== p2) {
+          msgEl.style.display = "block";
+          msgEl.style.color = "#b91c1c";
+          msgEl.textContent = "Passwords do not match.";
+          return;
+        }
+
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Updating Password...";
+        }
+
+        try {
+          await window.StoreAuth.completePasswordRecovery(accessToken, p1, false);
+          this.renderAccountModal("account");
+        } catch (err) {
+          msgEl.style.display = "block";
+          msgEl.style.color = "#b91c1c";
+          msgEl.textContent = err.message;
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Update Password & Sign In →";
+          }
+        }
+      });
     }
 
     loadCart() {
@@ -259,56 +340,13 @@
 
       const session = window.StoreAuth ? await window.StoreAuth.getCustomerSession() : null;
 
-      if (activeTab === "track") {
-        body.innerHTML = `
-          <div class="modal-header-text">
-            <div class="eyebrow">Live Order Status</div>
-            <h3 id="account-modal-title">Track Your Order</h3>
-            <p>Enter your Order Reference ID (e.g. INM-123456) to check real-time verification &amp; shipping status.</p>
-          </div>
-          <form id="track-order-form" class="lead-form">
-            <label>
-              <span>Order Reference ID *</span>
-              <input type="text" id="track-order-id" placeholder="e.g. INM-482193" required />
-            </label>
-            <button type="submit" class="btn primary" style="width: 100%;">Check Order Status →</button>
-          </form>
-          <div id="track-order-result" style="margin-top: 1rem;"></div>
-          <div style="margin-top: 1rem; text-align: center; font-size: 0.9rem;">
-            <a href="#" onclick="window.StoreCart.renderAccountModal('account'); return false;">← Back to Customer Account</a>
-          </div>
-        `;
-
-        document.getElementById("track-order-form")?.addEventListener("submit", async (e) => {
-          e.preventDefault();
-          const orderId = document.getElementById("track-order-id")?.value.trim().replace(/^#/, "");
-          const resultEl = document.getElementById("track-order-result");
-          if (!orderId || !resultEl) return;
-          resultEl.innerHTML = `<p style="color: var(--text-muted);">Looking up order...</p>`;
-          const order = await window.StoreDB.fetchOrderByIdFromSupabase(orderId);
-          if (!order) {
-            resultEl.innerHTML = `<div class="login-error" style="display:block;">No order found matching #${escapeHtml(orderId)}.</div>`;
-            return;
-          }
-          resultEl.innerHTML = `
-            <div style="background: var(--bg-page); padding: 1rem; border-radius: var(--radius-md); border: 1px solid var(--bg-subtle);">
-              <p style="margin:0 0 0.4rem 0;"><strong>Order #${escapeHtml(order.order_id)}</strong> — ₹${Number(order.total_amount).toLocaleString("en-IN")}</p>
-              <p style="margin:0 0 0.4rem 0;"><strong>Status:</strong> ${escapeHtml(order.order_status || order.payment_status)}</p>
-              ${order.tracking_number ? `<p style="margin:0 0 0.4rem 0;"><strong>Tracking:</strong> ${escapeHtml(order.courier_name || "Courier")} — <code>${escapeHtml(order.tracking_number)}</code></p>` : ""}
-              <a href="order-confirmation.html?id=${encodeURIComponent(order.order_id)}" class="btn small primary" style="margin-top: 0.5rem; display: inline-block;">View Full Receipt →</a>
-            </div>
-          `;
-        });
-        return;
-      }
-
       if (session?.user) {
         const user = session.user;
         const orders = await window.StoreDB.fetchMyOrdersFromSupabase(user.email);
         const ordersHtml =
           orders.length > 0
             ? orders
-                .slice(0, 8)
+                .slice(0, 10)
                 .map(
                   (o) => `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding: 0.75rem; border: 1px solid var(--bg-subtle); border-radius: var(--radius-sm); margin-bottom: 0.5rem;">
@@ -335,7 +373,7 @@
             ${ordersHtml}
           </div>
           <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
-            <button type="button" class="btn secondary" onclick="window.StoreCart.renderAccountModal('track')">Track Any Order</button>
+            <a href="order-confirmation.html" class="btn secondary">All My Orders</a>
             <button type="button" id="customer-signout-btn" class="btn danger" style="margin-left:auto;">Sign Out</button>
           </div>
         `;
@@ -347,20 +385,22 @@
         return;
       }
 
+      const initialView = activeTab === "signup" ? "signup" : activeTab === "forgot" ? "forgot" : "signin";
+
       body.innerHTML = `
         <div class="modal-header-text">
-          <div class="eyebrow">Customer Account</div>
+          <div class="eyebrow">Customer Account Required</div>
           <h3 id="account-modal-title">Sign In or Create Account</h3>
-          <p>Sign in to auto-fill shipping details and view your order history, or track any order as a guest.</p>
+          <p>Sign in to place orders, track live delivery status, and view your order receipts.</p>
         </div>
 
-        <div style="display:flex; gap:0.5rem; margin-bottom: 1rem;">
-          <button type="button" class="btn small primary" id="tab-btn-signin">Sign In</button>
-          <button type="button" class="btn small secondary" id="tab-btn-signup">Create Account</button>
-          <button type="button" class="btn small secondary" onclick="window.StoreCart.renderAccountModal('track')" style="margin-left:auto;">Track Order</button>
+        <div style="display:flex; gap:0.5rem; margin-bottom: 1rem; flex-wrap:wrap;">
+          <button type="button" class="btn small ${initialView === "signin" ? "primary" : "secondary"}" id="tab-btn-signin">Sign In</button>
+          <button type="button" class="btn small ${initialView === "signup" ? "primary" : "secondary"}" id="tab-btn-signup">Create Account</button>
+          <button type="button" class="btn small ${initialView === "forgot" ? "primary" : "secondary"}" id="tab-btn-forgot" style="margin-left:auto;">Forgot Password?</button>
         </div>
 
-        <form id="customer-signin-form" class="lead-form">
+        <form id="customer-signin-form" class="lead-form" style="display:${initialView === "signin" ? "block" : "none"};">
           <label>
             <span>Email Address *</span>
             <input type="email" id="cust-signin-email" placeholder="name@example.com" required />
@@ -372,11 +412,11 @@
           <div id="cust-auth-msg" style="display:none; margin-bottom:0.75rem; font-size:0.85rem;"></div>
           <button type="submit" class="btn primary" style="width:100%;">Sign In →</button>
           <div style="text-align:right; margin-top:0.5rem;">
-            <a href="#" id="cust-forgot-link" style="font-size:0.82rem;">Forgot password?</a>
+            <a href="#" id="cust-forgot-link" style="font-size:0.85rem; font-weight:600;">Forgot your password? Reset it here</a>
           </div>
         </form>
 
-        <form id="customer-signup-form" class="lead-form" style="display:none;">
+        <form id="customer-signup-form" class="lead-form" style="display:${initialView === "signup" ? "block" : "none"};">
           <label>
             <span>Full Name *</span>
             <input type="text" id="cust-signup-name" placeholder="Student or Parent Name" required />
@@ -396,30 +436,51 @@
           <div id="cust-signup-msg" style="display:none; margin-bottom:0.75rem; font-size:0.85rem;"></div>
           <button type="submit" class="btn primary" style="width:100%;">Create Account →</button>
         </form>
+
+        <form id="customer-forgot-form" class="lead-form" style="display:${initialView === "forgot" ? "block" : "none"};">
+          <label>
+            <span>Registered Email Address *</span>
+            <input type="email" id="cust-forgot-email" placeholder="name@example.com" required />
+          </label>
+          <div id="cust-forgot-msg" style="display:none; margin-bottom:0.75rem; font-size:0.85rem;"></div>
+          <button type="submit" class="btn primary" style="width:100%;">Send Password Reset Link →</button>
+        </form>
       `;
 
       const signinForm = document.getElementById("customer-signin-form");
       const signupForm = document.getElementById("customer-signup-form");
+      const forgotForm = document.getElementById("customer-forgot-form");
       const btnSignin = document.getElementById("tab-btn-signin");
       const btnSignup = document.getElementById("tab-btn-signup");
+      const btnForgot = document.getElementById("tab-btn-forgot");
 
-      btnSignin?.addEventListener("click", () => {
-        signinForm.style.display = "block";
-        signupForm.style.display = "none";
-        btnSignin.classList.replace("secondary", "primary");
-        btnSignup.classList.replace("primary", "secondary");
-      });
+      const switchAuthTab = (tab) => {
+        signinForm.style.display = tab === "signin" ? "block" : "none";
+        signupForm.style.display = tab === "signup" ? "block" : "none";
+        forgotForm.style.display = tab === "forgot" ? "block" : "none";
+        [
+          [btnSignin, "signin"],
+          [btnSignup, "signup"],
+          [btnForgot, "forgot"]
+        ].forEach(([b, name]) => {
+          if (!b) return;
+          b.classList.toggle("primary", tab === name);
+          b.classList.toggle("secondary", tab !== name);
+        });
+      };
 
-      btnSignup?.addEventListener("click", () => {
-        signinForm.style.display = "none";
-        signupForm.style.display = "block";
-        btnSignup.classList.replace("secondary", "primary");
-        btnSignin.classList.replace("primary", "secondary");
-      });
+      btnSignin?.addEventListener("click", () => switchAuthTab("signin"));
+      btnSignup?.addEventListener("click", () => switchAuthTab("signup"));
+      btnForgot?.addEventListener("click", () => switchAuthTab("forgot"));
 
       signinForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const msgEl = document.getElementById("cust-auth-msg");
+        const btn = signinForm.querySelector("button[type='submit']");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Signing in...";
+        }
         try {
           await window.StoreAuth.signInCustomer(
             document.getElementById("cust-signin-email")?.value,
@@ -430,28 +491,58 @@
           msgEl.style.display = "block";
           msgEl.style.color = "#b91c1c";
           msgEl.textContent = err.message;
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Sign In →";
+          }
         }
       });
 
-      document.getElementById("cust-forgot-link")?.addEventListener("click", async (e) => {
+      document.getElementById("cust-forgot-link")?.addEventListener("click", (e) => {
         e.preventDefault();
-        const email = document.getElementById("cust-signin-email")?.value.trim();
-        const msgEl = document.getElementById("cust-auth-msg");
+        const typedEmail = document.getElementById("cust-signin-email")?.value.trim();
+        if (typedEmail) {
+          const forgotEmailInput = document.getElementById("cust-forgot-email");
+          if (forgotEmailInput) forgotEmailInput.value = typedEmail;
+        }
+        switchAuthTab("forgot");
+      });
+
+      forgotForm?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const email = document.getElementById("cust-forgot-email")?.value.trim();
+        const msgEl = document.getElementById("cust-forgot-msg");
+        const btn = forgotForm.querySelector("button[type='submit']");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Sending Reset Link...";
+        }
         try {
-          await window.StoreAuth.sendPasswordReset(email);
+          await window.StoreAuth.sendPasswordReset(email, "/store.html");
           msgEl.style.display = "block";
           msgEl.style.color = "#15803d";
-          msgEl.textContent = `Password reset link sent to ${email}.`;
+          msgEl.textContent = `Password reset link sent to ${email}. Check your inbox (and Spam folder) and click the link to set a new password.`;
         } catch (err) {
           msgEl.style.display = "block";
           msgEl.style.color = "#b91c1c";
           msgEl.textContent = err.message;
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Send Password Reset Link →";
+          }
         }
       });
 
       signupForm?.addEventListener("submit", async (e) => {
         e.preventDefault();
         const msgEl = document.getElementById("cust-signup-msg");
+        const btn = signupForm.querySelector("button[type='submit']");
+        if (btn) {
+          btn.disabled = true;
+          btn.textContent = "Creating Account...";
+        }
         try {
           const res = await window.StoreAuth.signUpCustomer(
             document.getElementById("cust-signup-email")?.value,
@@ -472,6 +563,11 @@
           msgEl.style.display = "block";
           msgEl.style.color = "#b91c1c";
           msgEl.textContent = err.message;
+        } finally {
+          if (btn) {
+            btn.disabled = false;
+            btn.textContent = "Create Account →";
+          }
         }
       });
     }

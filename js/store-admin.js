@@ -13,10 +13,66 @@
       this.init();
     }
 
-    init() {
+    async init() {
       if (!document.getElementById("admin-dashboard-app")) return;
       this.bindEvents();
-      this.checkAuth();
+      const handledRecovery = await this.handleAdminRecoveryHash();
+      if (!handledRecovery) {
+        this.checkAuth();
+      }
+    }
+
+    async handleAdminRecoveryHash() {
+      if (!window.StoreAuth) return false;
+      const hashData = window.StoreAuth.consumeAuthHashFromUrl();
+      if (!hashData || hashData.type !== "recovery") return false;
+
+      const card = document.querySelector(".admin-login-card");
+      const authOverlay = document.getElementById("admin-login-overlay");
+      const mainContent = document.getElementById("admin-main-content");
+      if (!card || !authOverlay) return false;
+
+      if (mainContent) mainContent.style.display = "none";
+      authOverlay.style.display = "flex";
+      card.innerHTML = `
+        <div class="login-brand">
+          <img src="images/in_logo.png" alt="Innomentis Logo" width="160" />
+          <h3>Set New Admin Password</h3>
+          <p>Enter a new password for your administrator account.</p>
+        </div>
+        <form id="admin-recovery-form">
+          <label>
+            <span>New Password (min 6 chars) *</span>
+            <input type="password" id="admin_new_password" minlength="6" required />
+          </label>
+          <label style="margin-top:0.75rem; display:block;">
+            <span>Confirm New Password *</span>
+            <input type="password" id="admin_confirm_password" minlength="6" required />
+          </label>
+          <div id="admin-recovery-err" class="login-error" style="display:none;"></div>
+          <button type="submit" class="btn primary" style="width:100%; margin-top:1rem;">Update Password &amp; Sign In →</button>
+        </form>
+      `;
+
+      document.getElementById("admin-recovery-form")?.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const p1 = document.getElementById("admin_new_password")?.value || "";
+        const p2 = document.getElementById("admin_confirm_password")?.value || "";
+        const errEl = document.getElementById("admin-recovery-err");
+        if (p1 !== p2) {
+          errEl.textContent = "Passwords do not match.";
+          errEl.style.display = "block";
+          return;
+        }
+        try {
+          await window.StoreAuth.completePasswordRecovery(hashData.access_token, p1, true);
+          window.location.reload();
+        } catch (err) {
+          errEl.textContent = err.message;
+          errEl.style.display = "block";
+        }
+      });
+      return true;
     }
 
     async checkAuth() {
@@ -90,7 +146,7 @@
         if (successEl) successEl.style.display = "none";
 
         try {
-          await window.StoreAuth.sendPasswordReset(email);
+          await window.StoreAuth.sendPasswordReset(email, "/admin.html");
           if (successEl) {
             successEl.textContent = `Password reset instructions sent to ${email}.`;
             successEl.style.display = "block";

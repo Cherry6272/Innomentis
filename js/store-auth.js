@@ -77,7 +77,10 @@
       } catch (e) {}
 
       if (!res.ok) {
-        const msg = data.error_description || data.msg || data.message || data.error || `Authentication failed (${res.status})`;
+        let msg = data.error_description || data.msg || data.message || data.error || `Authentication failed (${res.status})`;
+        if (String(msg).toLowerCase().includes("rate limit")) {
+          msg = "Email rate limit reached temporarily. Please try again in a few minutes, or configure Custom SMTP in Supabase.";
+        }
         throw new Error(msg);
       }
 
@@ -247,12 +250,79 @@
       }
     }
 
-    async sendPasswordReset(email) {
+    async sendPasswordReset(email, redirectPath = "/store.html") {
       const cleanEmail = (email || "").trim().toLowerCase();
       if (!cleanEmail) throw new Error("Please enter your registered email address.");
-      return await this._authRequest("/recover", {
+      const baseOrigin =
+        window.location.origin && window.location.origin !== "null"
+          ? window.location.origin
+          : "https://innomentis.in";
+      const redirectTo = `${baseOrigin}${redirectPath}`;
+      return await this._authRequest(`/recover?redirect_to=${encodeURIComponent(redirectTo)}`, {
         body: { email: cleanEmail }
       });
+    }
+
+    /**
+     * Parse Supabase Auth redirect hash (#access_token=...&type=recovery|signup|magiclink)
+     */
+    consumeAuthHashFromUrl() {
+      const hash = window.location.hash || "";
+      if (!hash.includes("access_token=")) return null;
+
+      const params = new URLSearchParams(hash.replace(/^#/, ""));
+      const access_token = params.get("access_token");
+      const refresh_token = params.get("refresh_token");
+      const expires_in = Number(params.get("expires_in")) || 3600;
+      const type = params.get("type") || "";
+
+      if (!access_token) return null;
+
+      // Clear sensitive tokens from URL bar
+      try {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      } catch (e) {}
+
+      return { access_token, refresh_token, expires_in, type };
+    }
+
+    async completePasswordRecovery(accessToken, newPassword, isAdmin = false) {
+      if (!accessToken) throw new Error("Recovery session expired. Please request a new password reset link.");
+      if (!newPassword || newPassword.length < 6) {
+        throw new Error("New password must be at least 6 characters long.");
+      }
+
+      const data = await this._authRequest("/user", {
+        method: "PUT",
+        token: accessToken,
+        body: { password: newPassword }
+      });
+      const user = data.user || data;
+
+      if (isAdmin && this.isAdminUser(user)) {
+        this._writeSession(ADMIN_SESSION_KEY, { access_token: accessToken, refresh_token: "", expires_in: 3600, user }, sessionStorage);
+      } else {
+        this._writeSession(CUSTOMER_SESSION_KEY, { access_token: accessToken, refresh_token: "", expires_in: 3600, user }, localStorage);
+        window.dispatchEvent(new CustomEvent("innomentis:auth-changed", { detail: { user } }));
+      }
+      return user;
+    }
+
+    async restoreSessionFromHashToken(hashData) {
+      if (!hashData?.access_token) return null;
+      const user = await this._authRequest("/user", { method: "GET", token: hashData.access_token });
+      this._writeSession(
+        CUSTOMER_SESSION_KEY,
+        {
+          access_token: hashData.access_token,
+          refresh_token: hashData.refresh_token || "",
+          expires_in: hashData.expires_in,
+          user
+        },
+        localStorage
+      );
+      window.dispatchEvent(new CustomEvent("innomentis:auth-changed", { detail: { user } }));
+      return user;
     }
 
     async getCustomerSession() {

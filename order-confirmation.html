@@ -58,6 +58,7 @@
   <script src="js/products-data.js" defer></script>
   <script src="js/store-auth.js" defer></script>
   <script src="js/store-db.js" defer></script>
+  <script src="js/store-cart.js" defer></script>
   <script>
     const escapeHtml = (str) =>
       String(str || "")
@@ -71,22 +72,51 @@
       const orderId = params.get("id");
       const wrapper = document.getElementById("confirmation-card-wrapper");
 
-      if (!orderId) {
+      const session = window.StoreAuth ? await window.StoreAuth.getCustomerSession() : null;
+      if (!session?.user) {
         wrapper.innerHTML = `
-          <div class="confirmation-card" style="text-align: center;">
-            <h2>Track Your Order</h2>
-            <p>Enter your Order Reference ID (e.g. INM-123456) to view live verification and dispatch status.</p>
-            <form id="lookup-order-form" style="max-width: 380px; margin: 1.5rem auto 0 auto; display: flex; gap: 0.5rem;">
-              <input type="text" id="lookup-order-input" placeholder="Order ID (e.g. INM-...)" required style="flex: 1; padding: 0.75rem; border: 1px solid #cbd5e1; border-radius: var(--radius-sm);" />
-              <button type="submit" class="btn primary">Track →</button>
-            </form>
+          <div class="confirmation-card" style="text-align: center; max-width: 520px; margin: 0 auto;">
+            <div class="success-ring">🔒</div>
+            <h2>Sign In to View Your Order</h2>
+            <p style="margin-bottom: 1.5rem;">For your privacy and security, please sign in with the account used to place your order${orderId ? ` (<strong>#${escapeHtml(orderId)}</strong>)` : ""}.</p>
+            <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+              <button type="button" class="btn primary" onclick="window.StoreCart && window.StoreCart.openAccountModal('account')">
+                Sign In / Forgot Password →
+              </button>
+              <a href="store.html" class="btn secondary">Return to Store</a>
+            </div>
           </div>
         `;
-        document.getElementById("lookup-order-form")?.addEventListener("submit", (e) => {
-          e.preventDefault();
-          const val = document.getElementById("lookup-order-input")?.value.trim().replace(/^#/, "");
-          if (val) window.location.href = `order-confirmation.html?id=${encodeURIComponent(val)}`;
-        });
+        return;
+      }
+
+      if (!orderId) {
+        const myOrders = await window.StoreDB.fetchMyOrdersFromSupabase(session.user.email);
+        const listHtml = myOrders.length
+          ? myOrders
+              .map(
+                (o) => `
+              <div style="display:flex; justify-content:space-between; align-items:center; padding: 0.9rem; border: 1px solid var(--bg-subtle); border-radius: var(--radius-md); margin-bottom: 0.75rem; text-align:left;">
+                <div>
+                  <strong>#${escapeHtml(o.order_id)}</strong>
+                  <div style="font-size:0.85rem; color:var(--text-muted);">${new Date(o.created_at).toLocaleDateString("en-IN")} • ₹${Number(o.total_amount).toLocaleString("en-IN")}</div>
+                  <div style="font-size:0.85rem; font-weight:700; color:var(--blue);">${escapeHtml(o.order_status || o.payment_status)}</div>
+                </div>
+                <a href="order-confirmation.html?id=${encodeURIComponent(o.order_id)}" class="btn small primary">View Order →</a>
+              </div>
+            `
+              )
+              .join("")
+          : `<p style="color:var(--text-muted);">No orders placed under ${escapeHtml(session.user.email)} yet.</p>`;
+
+        wrapper.innerHTML = `
+          <div class="confirmation-card" style="text-align: center;">
+            <h2>My Orders</h2>
+            <p style="margin-bottom: 1.5rem;">Signed in as <strong>${escapeHtml(session.user.email)}</strong></p>
+            ${listHtml}
+            <a href="store.html" class="btn secondary" style="margin-top: 1rem;">Explore Robotics Store</a>
+          </div>
+        `;
         return;
       }
 
@@ -96,8 +126,11 @@
         wrapper.innerHTML = `
           <div class="confirmation-card" style="text-align: center;">
             <h2>Order Not Found</h2>
-            <p>We could not locate an order matching ID <strong>#${escapeHtml(orderId)}</strong>.</p>
-            <a href="store.html" class="btn primary" style="margin-top: 1.5rem;">Explore Robotics Store</a>
+            <p>We could not locate order <strong>#${escapeHtml(orderId)}</strong> under your signed-in account (<strong>${escapeHtml(session.user.email)}</strong>).</p>
+            <div style="display:flex; gap:0.75rem; justify-content:center; margin-top:1.5rem; flex-wrap:wrap;">
+              <a href="order-confirmation.html" class="btn primary">View All My Orders</a>
+              <a href="store.html" class="btn secondary">Explore Robotics Store</a>
+            </div>
           </div>
         `;
         return;
@@ -226,6 +259,7 @@
     }
 
     document.addEventListener("DOMContentLoaded", renderOrderConfirmation);
+    window.addEventListener("innomentis:auth-changed", renderOrderConfirmation);
   </script>
 </body>
 </html>

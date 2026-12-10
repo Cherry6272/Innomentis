@@ -81,16 +81,21 @@
       });
     }
 
-    // 2. Customer Auth Auto-Fill & Banner
+    // 2. Customer Auth Gate + Auto-Fill
+    const authGateEl = document.getElementById("checkout-auth-gate");
     const renderCheckoutAuthBanner = async () => {
-      if (!authBannerEl || !window.StoreAuth) return;
+      if (!window.StoreAuth) return;
       const session = await window.StoreAuth.getCustomerSession();
       if (session?.user) {
+        if (authGateEl) authGateEl.style.display = "none";
+        checkoutForm.style.display = "";
         const meta = session.user.user_metadata || {};
-        authBannerEl.innerHTML = `
-          <span>✓ Signed in as <strong>${escapeHtml(session.user.email)}</strong> — your shipping details are auto-filled.</span>
-          <button type="button" class="btn small secondary" onclick="window.StoreCart.openAccountModal('account')">My Account</button>
-        `;
+        if (authBannerEl) {
+          authBannerEl.innerHTML = `
+            <span>✓ Signed in as <strong>${escapeHtml(session.user.email)}</strong> — your shipping details are auto-filled.</span>
+            <button type="button" class="btn small secondary" onclick="window.StoreCart.openAccountModal('account')">My Account &amp; Orders</button>
+          `;
+        }
         const fillIfEmpty = (id, val) => {
           const el = document.getElementById(id);
           if (el && !el.value && val) el.value = val;
@@ -105,10 +110,18 @@
         fillIfEmpty("state", meta.state);
         fillIfEmpty("pincode", meta.pincode);
       } else {
-        authBannerEl.innerHTML = `
-          <span>Checking out as <strong>Guest</strong>. Have an account? Sign in to auto-fill &amp; track orders.</span>
-          <button type="button" class="btn small secondary" onclick="window.StoreCart.openAccountModal('account')">Sign In / Register</button>
-        `;
+        if (authGateEl) authGateEl.style.display = "block";
+        checkoutForm.style.display = "none";
+        if (authBannerEl) {
+          authBannerEl.innerHTML = `
+            <span><strong>Sign in required</strong> to place an order and view order status.</span>
+            <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+              <button type="button" class="btn small primary" onclick="window.StoreCart.openAccountModal('signin')">Sign In</button>
+              <button type="button" class="btn small secondary" onclick="window.StoreCart.openAccountModal('signup')">Create Account</button>
+              <button type="button" class="btn small secondary" onclick="window.StoreCart.openAccountModal('forgot')">Forgot Password?</button>
+            </div>
+          `;
+        }
       }
     };
 
@@ -219,6 +232,13 @@
         }
       };
       if (errorBox) errorBox.style.display = "none";
+
+      const activeSession = window.StoreAuth ? await window.StoreAuth.getCustomerSession() : null;
+      if (!activeSession?.user) {
+        showError("Please sign in or create an account before submitting your order.");
+        if (window.StoreCart) window.StoreCart.openAccountModal("signin");
+        return;
+      }
 
       const studentName = document.getElementById("customer_name")?.value.trim();
       const guardianName = document.getElementById("guardian_name")?.value.trim();

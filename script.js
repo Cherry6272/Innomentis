@@ -1,6 +1,18 @@
 document.addEventListener("DOMContentLoaded", () => {
   const body = document.body;
 
+  // Forward Supabase recovery/signup redirect hashes if landed on a non-store page
+  if (
+    window.location.hash &&
+    window.location.hash.includes("access_token=") &&
+    (window.location.hash.includes("type=recovery") || window.location.hash.includes("type=signup")) &&
+    !window.location.pathname.endsWith("store.html") &&
+    !window.location.pathname.endsWith("admin.html")
+  ) {
+    window.location.href = `store.html${window.location.hash}`;
+    return;
+  }
+
   /* ==========================================================================
      1. STICKY NAVBAR SCROLL STATE & MOBILE TOGGLE
      ========================================================================== */

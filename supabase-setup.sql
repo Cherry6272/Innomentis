@@ -114,29 +114,33 @@ alter table public.products enable row level security;
 -- Drop old policies if re-running script
 drop policy if exists "Public can create pending orders" on public.orders;
 drop policy if exists "Order lookup by order_id or owner or admin" on public.orders;
+drop policy if exists "Authenticated customers can create pending orders" on public.orders;
+drop policy if exists "Customers view own orders and admins view all" on public.orders;
 drop policy if exists "Admins can update orders" on public.orders;
 drop policy if exists "Admins can delete orders" on public.orders;
 
--- Orders: Anyone can place a new order, ONLY in pending verification state
-create policy "Public can create pending orders"
+-- Orders: Only signed-in customers can place an order, strictly under their own user_id and pending status
+create policy "Authenticated customers can create pending orders"
 on public.orders
 for insert
-to anon, authenticated
+to authenticated
 with check (
-  payment_status = 'Payment Verification Pending'
+  auth.uid() is not null
+  and (user_id is null or user_id = auth.uid())
+  and payment_status = 'Payment Verification Pending'
   and order_status = 'Payment Verification Pending'
   and total_amount > 0
 );
 
--- Orders: Admins see all orders; signed-in customers see their own; guests can query specific order_id
-create policy "Order lookup by order_id or owner or admin"
+-- Orders: Admins see all orders; signed-in customers see ONLY their own orders
+create policy "Customers view own orders and admins view all"
 on public.orders
 for select
-to anon, authenticated
+to authenticated
 using (
   public.is_store_admin()
-  or (auth.uid() is not null and (user_id = auth.uid() or lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))))
-  or (auth.uid() is null and order_id is not null)
+  or user_id = auth.uid()
+  or lower(email) = lower(coalesce(auth.jwt() ->> 'email', ''))
 );
 
 -- Orders: Only verified admins can verify payments or change order status
@@ -245,4 +249,4 @@ end $$;
 -- 3. (Recommended) Optionally set raw_app_meta_data = '{"role": "admin"}'
 --    on that user for strict role-based verification.
 -- ============================================================================
-
+  

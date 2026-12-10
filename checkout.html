@@ -62,7 +62,18 @@
       </div>
 
       <div id="checkout-auth-banner" style="background: var(--bg-surface); border: 1px solid rgba(0, 102, 179, 0.2); border-radius: var(--radius-md); padding: 0.9rem 1.25rem; margin-bottom: 2rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap;">
-        <span>Checking out as <strong>Guest</strong>.</span>
+        <span>Checking account status...</span>
+      </div>
+
+      <div id="checkout-auth-gate" class="checkout-card-box" style="display: none; max-width: 580px; margin: 0 auto 2rem auto; text-align: center; padding: 2.5rem;">
+        <div style="font-size: 2.2rem; margin-bottom: 0.75rem;">🔐</div>
+        <h3>Sign In Required to Place Your Order</h3>
+        <p style="margin-bottom: 1.5rem;">Please sign in or create a free customer account so your order receipt, payment verification, and delivery tracking stay linked securely to your profile.</p>
+        <div style="display: flex; gap: 0.75rem; justify-content: center; flex-wrap: wrap;">
+          <button type="button" class="btn primary" onclick="window.StoreCart && window.StoreCart.openAccountModal('signin')">Sign In →</button>
+          <button type="button" class="btn secondary" onclick="window.StoreCart && window.StoreCart.openAccountModal('signup')">Create Account</button>
+          <button type="button" class="btn secondary" onclick="window.StoreCart && window.StoreCart.openAccountModal('forgot')">Forgot Password?</button>
+        </div>
       </div>
 
       <div id="checkout-error-banner" class="login-error" style="display: none; margin-bottom: 1.5rem; text-align: left; padding: 1rem;"></div>
