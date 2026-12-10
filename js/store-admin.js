@@ -137,7 +137,8 @@
         });
       }
 
-      document.getElementById("admin-forgot-password")?.addEventListener("click", async (e) => {
+      const forgotBtn = document.getElementById("admin-forgot-password");
+      forgotBtn?.addEventListener("click", async (e) => {
         e.preventDefault();
         const email = document.getElementById("admin_email")?.value.trim();
         const errorEl = document.getElementById("login-error-msg");
@@ -145,17 +146,23 @@
         if (errorEl) errorEl.style.display = "none";
         if (successEl) successEl.style.display = "none";
 
+        forgotBtn.disabled = true;
+        forgotBtn.textContent = "Sending reset link...";
+
         try {
           await window.StoreAuth.sendPasswordReset(email, "/admin.html");
           if (successEl) {
-            successEl.textContent = `Password reset instructions sent to ${email}.`;
+            successEl.textContent = `Password reset instructions sent to ${email}. Check Zoho Webmail (and Spam) and click the link.`;
             successEl.style.display = "block";
           }
         } catch (err) {
           if (errorEl) {
-            errorEl.textContent = err.message;
+            errorEl.textContent = err.message || "Could not send reset email.";
             errorEl.style.display = "block";
           }
+        } finally {
+          forgotBtn.disabled = false;
+          forgotBtn.textContent = "Forgot password?";
         }
       });
 
