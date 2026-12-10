@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#034066"/>
+      <stop offset="100%" stop-color="#0e7490"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" rx="20" fill="url(#bg)"/>
+  <circle cx="470" cy="85" r="34" fill="#f7c918"/>
+  <g transform="translate(300,180)">
+    <rect x="-90" y="-12" width="180" height="40" rx="12" fill="#e2e8f0"/>
+    <polygon points="-65,-52 65,-52 80,-16 -80,-16" fill="#0284c7" stroke="#f7c918" stroke-width="4"/>
+    <line x1="-25" y1="-52" x2="-30" y2="-16" stroke="#bae6fd" stroke-width="2"/>
+    <line x1="25" y1="-52" x2="30" y2="-16" stroke="#bae6fd" stroke-width="2"/>
+    <circle cx="-55" cy="32" r="22" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+    <circle cx="55" cy="32" r="22" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+  </g>
+  <text x="300" y="295" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="24" font-weight="700">Solar-Powered Car Kit</text>
+  <rect x="210" y="318" width="180" height="30" rx="15" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="300" y="338" text-anchor="middle" fill="#f7c918" font-family="Arial, sans-serif" font-size="13" font-weight="700">BEGINNER • PHOTO COMING SOON</text>
+</svg>

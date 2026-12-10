@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7f1d1d"/>
+      <stop offset="100%" stop-color="#02375a"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" rx="20" fill="url(#bg)"/>
+  <g transform="translate(300,172)">
+    <path d="M-38,24 L-38,-14 A38,38 0 0,1 38,-14 L38,24 Z" fill="#ef4444"/>
+    <rect x="-48" y="24" width="96" height="20" rx="8" fill="#f7c918"/>
+    <line x1="-70" y1="-22" x2="-52" y2="-14" stroke="#fde047" stroke-width="5" stroke-linecap="round"/>
+    <line x1="70" y1="-22" x2="52" y2="-14" stroke="#fde047" stroke-width="5" stroke-linecap="round"/>
+    <line x1="0" y1="-74" x2="0" y2="-56" stroke="#fde047" stroke-width="5" stroke-linecap="round"/>
+  </g>
+  <text x="300" y="295" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="24" font-weight="700">Electronic Security Alarm Kit</text>
+  <rect x="165" y="318" width="270" height="30" rx="15" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="300" y="338" text-anchor="middle" fill="#f7c918" font-family="Arial, sans-serif" font-size="13" font-weight="700">BEGINNER–INTERMEDIATE • PHOTO COMING SOON</text>
+</svg>

@@ -156,7 +156,7 @@
 
     document.addEventListener("DOMContentLoaded", async () => {
       const params = new URLSearchParams(window.location.search);
-      const productId = params.get("id") || "beginner-robotics-kit";
+      const productId = params.get("id") || "electric-car-model-kit";
 
       renderProductDetails(productId);
       const initialProduct = window.StoreDB.getProductById(productId);
@@ -220,9 +220,7 @@
               <span class="product-stock-badge ${stockBadgeClass}">${product.availability}</span>
             </div>
             <div class="gallery-thumbs">
-              <img src="${product.image}" class="thumb active" onclick="switchImage('${product.image}')" />
-              <img src="images/1.jpg" class="thumb" onclick="switchImage('images/1.jpg')" />
-              <img src="images/HOME 1.jpg" class="thumb" onclick="switchImage('images/HOME 1.jpg')" />
+              <img src="${product.image}" alt="${product.name}" class="thumb active" onclick="switchImage('${product.image}')" />
             </div>
           </div>
 

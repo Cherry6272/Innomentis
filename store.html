@@ -86,8 +86,11 @@
           <a href="#catalogue" class="btn primary">
             Explore Products ↓
           </a>
-          <button type="button" class="btn secondary" onclick="filterByCategory('Robotics Kits')">
-            Explore Robotics Kits
+          <button type="button" class="btn secondary" onclick="filterByCategory('Beginner')">
+            Beginner Kits
+          </button>
+          <button type="button" class="btn secondary" onclick="filterByCategory('Intermediate')">
+            Intermediate Kits
           </button>
         </div>
       </div>
@@ -100,18 +103,16 @@
         <!-- Category Filter Pills & Search Control Bar -->
         <div class="catalogue-toolbar">
           <div class="category-pills-scroll" id="category-pills">
-            <button class="cat-pill active" data-category="All">All Products</button>
-            <button class="cat-pill" data-category="Robotics Kits">Robotics Kits</button>
-            <button class="cat-pill" data-category="Sensors &amp; Modules">Sensors &amp; Modules</button>
-            <button class="cat-pill" data-category="Motors &amp; Motion">Motors &amp; Motion</button>
-            <button class="cat-pill" data-category="Electronics">Electronics</button>
-            <button class="cat-pill" data-category="Accessories">Accessories</button>
+            <button class="cat-pill active" data-category="All">All Kits</button>
+            <button class="cat-pill" data-category="Beginner">Beginner</button>
+            <button class="cat-pill" data-category="Beginner–Intermediate">Beginner–Intermediate</button>
+            <button class="cat-pill" data-category="Intermediate">Intermediate</button>
           </div>
 
           <div class="search-sort-bar">
             <div class="search-input-box">
               <span class="search-icon">🔍</span>
-              <input type="text" id="store-search-input" placeholder="Search kits, sensors, motors, SKU..." aria-label="Search Store Products" />
+              <input type="text" id="store-search-input" placeholder="Search kits, Arduino, ESP32, solar, SKU..." aria-label="Search Store Products" />
             </div>
 
             <div class="sort-select-box">
@@ -220,13 +221,12 @@
       </div>
 
       <div class="footer-column">
-        <h4>Robotics Store Categories</h4>
+        <h4>Kit Levels</h4>
         <ul>
-          <li><a href="#" onclick="filterByCategory('Robotics Kits'); return false;">Robotics Kits</a></li>
-          <li><a href="#" onclick="filterByCategory('Sensors &amp; Modules'); return false;">Sensors &amp; Modules</a></li>
-          <li><a href="#" onclick="filterByCategory('Motors &amp; Motion'); return false;">Motors &amp; Motion</a></li>
-          <li><a href="#" onclick="filterByCategory('Electronics'); return false;">Microcontrollers &amp; Boards</a></li>
-          <li><a href="#" onclick="filterByCategory('Accessories'); return false;">Robotics Accessories</a></li>
+          <li><a href="#" onclick="filterByCategory('All'); return false;">All Robotics Kits</a></li>
+          <li><a href="#" onclick="filterByCategory('Beginner'); return false;">Beginner Kits</a></li>
+          <li><a href="#" onclick="filterByCategory('Beginner–Intermediate'); return false;">Beginner–Intermediate Kits</a></li>
+          <li><a href="#" onclick="filterByCategory('Intermediate'); return false;">Intermediate Kits</a></li>
         </ul>
       </div>
     </div>

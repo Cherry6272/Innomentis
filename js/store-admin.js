@@ -135,8 +135,12 @@
           const upiId = document.getElementById("setting_upi_id")?.value.trim();
           const upiName = document.getElementById("setting_upi_name")?.value.trim();
 
-          await window.StoreDB.saveSettings({ upi_id: upiId, upi_name: upiName });
-          alert("✓ Store settings saved and synced!");
+          try {
+            await window.StoreDB.saveSettings({ upi_id: upiId, upi_name: upiName });
+            alert("✓ Store settings saved and synced to Supabase!");
+          } catch (err) {
+            alert(err.message || "Failed to save store settings.");
+          }
         });
       }
     }
@@ -605,18 +609,26 @@
 
     async verifyPayment(orderId) {
       if (confirm(`Confirm verification of payment for Order #${orderId}?`)) {
-        await window.StoreDB.updateOrderStatus(orderId, "Payment Verified", "Order Confirmed");
-        this.closeModal();
-        await this.renderDashboard();
+        try {
+          await window.StoreDB.updateOrderStatus(orderId, "Payment Verified", "Order Confirmed");
+          this.closeModal();
+          await this.renderDashboard();
+        } catch (err) {
+          alert(err.message || "Could not verify payment.");
+        }
       }
     }
 
     async rejectPayment(orderId) {
       const reason = prompt("Enter reason for payment rejection (e.g. Invalid UTR number / Amount mismatch):");
       if (reason !== null) {
-        await window.StoreDB.updateOrderStatus(orderId, "Rejected", "Payment Rejected", reason);
-        this.closeModal();
-        await this.renderDashboard();
+        try {
+          await window.StoreDB.updateOrderStatus(orderId, "Rejected", "Payment Rejected", reason);
+          this.closeModal();
+          await this.renderDashboard();
+        } catch (err) {
+          alert(err.message || "Could not reject payment.");
+        }
       }
     }
 
@@ -635,9 +647,13 @@
         extra = { courier_name: courierName.trim(), tracking_number: trackingNumber.trim() };
       }
 
-      await window.StoreDB.updateOrderStatus(orderId, paymentStatus, newStatus, "", extra);
-      this.closeModal();
-      await this.renderDashboard();
+      try {
+        await window.StoreDB.updateOrderStatus(orderId, paymentStatus, newStatus, "", extra);
+        this.closeModal();
+        await this.renderDashboard();
+      } catch (err) {
+        alert(err.message || "Could not update order status.");
+      }
     }
 
     renderSettingsForm() {
@@ -664,6 +680,9 @@
           <td>${this.escapeHtml(p.category)}</td>
           <td>
             <input type="number" min="0" step="1" value="${Number(p.price)}" style="width: 95px; padding: 0.35rem; border: 1px solid #cbd5e1; border-radius: 6px;" onchange="window.StoreAdmin.updatePrice('${this.escapeHtml(p.id)}', this.value)" />
+          </td>
+          <td>
+            <input type="text" value="${this.escapeHtml(p.image || "")}" placeholder="images/products/..." style="width: 200px; padding: 0.35rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.8rem;" onchange="window.StoreAdmin.updateImage('${this.escapeHtml(p.id)}', this.value)" />
           </td>
           <td>
             <select onchange="window.StoreAdmin.updateStock('${this.escapeHtml(p.id)}', this.value)">
@@ -704,9 +723,13 @@
     }
 
     async updateStock(productId, newAvailability) {
-      const updated = await window.StoreDB.updateProduct(productId, { availability: newAvailability });
-      if (updated) {
-        alert(`✓ Saved! Stock status for "${updated.name}" is now: ${newAvailability}`);
+      try {
+        const updated = await window.StoreDB.updateProduct(productId, { availability: newAvailability });
+        if (updated) {
+          alert(`✓ Saved & synced! Stock status for "${updated.name}" is now: ${newAvailability}`);
+        }
+      } catch (err) {
+        alert(err.message || "Could not update product stock.");
       }
     }
 
@@ -716,9 +739,29 @@
         alert("Please enter a valid non-negative price.");
         return;
       }
-      const updated = await window.StoreDB.updateProduct(productId, { price: newPrice });
-      if (updated) {
-        alert(`✓ Price for "${updated.name}" updated to ₹${newPrice.toLocaleString("en-IN")}.`);
+      try {
+        const updated = await window.StoreDB.updateProduct(productId, { price: newPrice });
+        if (updated) {
+          alert(`✓ Price for "${updated.name}" synced to ₹${newPrice.toLocaleString("en-IN")}.`);
+        }
+      } catch (err) {
+        alert(err.message || "Could not update product price.");
+      }
+    }
+
+    async updateImage(productId, newImageRaw) {
+      const imageUrl = String(newImageRaw || "").trim();
+      if (!imageUrl) {
+        alert("Please enter a valid image path or URL.");
+        return;
+      }
+      try {
+        const updated = await window.StoreDB.updateProduct(productId, { image: imageUrl });
+        if (updated) {
+          alert(`✓ Image for "${updated.name}" updated & synced.`);
+        }
+      } catch (err) {
+        alert(err.message || "Could not update product image.");
       }
     }
 

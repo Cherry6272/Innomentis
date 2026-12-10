@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 420" width="600" height="420">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#02375a"/>
+      <stop offset="100%" stop-color="#0066b3"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="420" rx="20" fill="url(#bg)"/>
+  <circle cx="520" cy="70" r="90" fill="#ffffff" fill-opacity="0.06"/>
+  <circle cx="80" cy="360" r="110" fill="#f7c918" fill-opacity="0.08"/>
+  <g transform="translate(300,175)">
+    <rect x="-95" y="-25" width="190" height="50" rx="14" fill="#f7c918"/>
+    <rect x="-55" y="-55" width="110" height="36" rx="10" fill="#ffffff" fill-opacity="0.92"/>
+    <circle cx="-55" cy="30" r="24" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+    <circle cx="55" cy="30" r="24" fill="#0f172a" stroke="#ffffff" stroke-width="5"/>
+    <circle cx="-55" cy="30" r="7" fill="#f7c918"/>
+    <circle cx="55" cy="30" r="7" fill="#f7c918"/>
+  </g>
+  <text x="300" y="295" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="24" font-weight="700">Electric Car Model Kit</text>
+  <rect x="210" y="318" width="180" height="30" rx="15" fill="#ffffff" fill-opacity="0.16"/>
+  <text x="300" y="338" text-anchor="middle" fill="#f7c918" font-family="Arial, sans-serif" font-size="13" font-weight="700">BEGINNER • PHOTO COMING SOON</text>
+</svg>

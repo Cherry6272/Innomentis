@@ -35,12 +35,20 @@
       if (!localStorage.getItem(LOCAL_STORAGE_PRODUCTS_KEY) && defaultProducts.length > 0) {
         localStorage.setItem(LOCAL_STORAGE_PRODUCTS_KEY, JSON.stringify(defaultProducts));
       } else if (defaultProducts.length > 0) {
-        // Merge any newly added catalog products while preserving live stock/price overrides
+        // Keep catalog synced to current PRODUCTS_DATA while preserving live stock/price/image overrides
         const existing = this.getAllProducts();
         const existingMap = new Map(existing.map((p) => [p.id, p]));
         const merged = defaultProducts.map((base) => {
           const override = existingMap.get(base.id);
-          return override ? { ...base, price: override.price, availability: override.availability, stock_count: override.stock_count } : base;
+          return override
+            ? {
+                ...base,
+                price: override.price,
+                availability: override.availability,
+                stock_count: override.stock_count,
+                image: override.image || base.image
+              }
+            : base;
         });
         localStorage.setItem(LOCAL_STORAGE_PRODUCTS_KEY, JSON.stringify(merged));
       }
@@ -142,10 +150,11 @@
             })
           });
           if (!res.ok) {
-            console.warn("Supabase settings sync status:", res.status);
+            const errText = await res.text();
+            throw new Error(`Could not save store settings (${res.status}): ${errText}`);
           }
         } catch (e) {
-          console.warn("Supabase settings sync notice:", e);
+          throw e;
         }
       }
 
@@ -167,9 +176,14 @@
       if (!url || !key) return this.getAllProducts();
 
       try {
-        const res = await fetch(`${url}/rest/v1/products?select=id,price,availability,stock_count`, {
+        let res = await fetch(`${url}/rest/v1/products?select=id,price,availability,stock_count,image_url`, {
           headers: this._getAnonHeaders()
         });
+        if (res.status === 400) {
+          res = await fetch(`${url}/rest/v1/products?select=id,price,availability,stock_count`, {
+            headers: this._getAnonHeaders()
+          });
+        }
         if (res.ok) {
           const liveRows = await res.json();
           if (Array.isArray(liveRows) && liveRows.length > 0) {
@@ -181,7 +195,8 @@
                 ...p,
                 price: live.price !== undefined && live.price !== null ? Number(live.price) : p.price,
                 availability: live.availability || p.availability,
-                stock_count: live.stock_count !== undefined ? live.stock_count : p.stock_count
+                stock_count: live.stock_count !== undefined ? live.stock_count : p.stock_count,
+                image: live.image_url ? live.image_url : p.image
               };
             });
             localStorage.setItem(LOCAL_STORAGE_PRODUCTS_KEY, JSON.stringify(products));
@@ -336,10 +351,10 @@
         items: pricing.items
       };
 
-      // Sync to Supabase Cloud DB first
+      // Sync to Supabase Cloud DB first — fail loudly if cloud write is rejected so orders are never lost
       const syncResult = await this.syncOrderToSupabase(newOrder);
       if (!syncResult.ok) {
-        console.warn("Order cloud sync warning:", syncResult.error);
+        throw new Error(`Unable to submit order to database (${syncResult.error || "network error"}). Please try again.`);
       }
 
       // Persist to local order cache for immediate confirmation view
@@ -470,7 +485,10 @@
 
         localStorage.setItem(LOCAL_STORAGE_ORDERS_KEY, JSON.stringify(orders));
 
-        await this.updateOrderStatusSupabase(orderId, paymentStatus, orderStatus, rejectionReason, extra);
+        const synced = await this.updateOrderStatusSupabase(orderId, paymentStatus, orderStatus, rejectionReason, extra);
+        if (!synced) {
+          throw new Error("Could not update order status in Supabase. Check your admin session or RLS policies.");
+        }
         this.triggerOrderStatusEmail(orders[index], paymentStatus, orderStatus, rejectionReason);
 
         return orders[index];
@@ -530,27 +548,40 @@
 
         const url = window.SUPABASE_URL;
         if (url) {
-          try {
-            const headers = await this._getHeaders({ preferAdmin: true });
-            await fetch(`${url}/rest/v1/products`, {
+          const headers = await this._getHeaders({ preferAdmin: true });
+          const productPayload = {
+            id: products[index].id,
+            sku: products[index].sku,
+            name: products[index].name,
+            category: products[index].category,
+            price: Number(products[index].price),
+            availability: products[index].availability,
+            stock_count: Number(products[index].stock_count || 25),
+            image_url: products[index].image || "",
+            updated_at: new Date().toISOString()
+          };
+          let res = await fetch(`${url}/rest/v1/products`, {
+            method: "POST",
+            headers: {
+              ...headers,
+              "Prefer": "resolution=merge-duplicates,return=minimal"
+            },
+            body: JSON.stringify(productPayload)
+          });
+          if (res.status === 400) {
+            delete productPayload.image_url;
+            res = await fetch(`${url}/rest/v1/products`, {
               method: "POST",
               headers: {
                 ...headers,
                 "Prefer": "resolution=merge-duplicates,return=minimal"
               },
-              body: JSON.stringify({
-                id: products[index].id,
-                sku: products[index].sku,
-                name: products[index].name,
-                category: products[index].category,
-                price: Number(products[index].price),
-                availability: products[index].availability,
-                stock_count: Number(products[index].stock_count || 25),
-                updated_at: new Date().toISOString()
-              })
+              body: JSON.stringify(productPayload)
             });
-          } catch (e) {
-            console.warn("Supabase product sync notice:", e);
+          }
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(`Could not sync product update (${res.status}): ${errText}`);
           }
         }
 

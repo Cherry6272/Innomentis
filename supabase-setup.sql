@@ -61,7 +61,7 @@ insert into public.store_settings (id, upi_id, upi_name, support_email, support_
 values ('default', 'innomentis@upi', 'Innomentis Robotics', 'contact@innomentis.in', '+91 90350 79177 / +91 78924 09038')
 on conflict (id) do nothing;
 
--- 3. PRODUCTS INVENTORY TABLE (Live Stock & Price Overrides)
+-- 3. PRODUCTS INVENTORY TABLE (Live Stock, Price & Image Overrides)
 create table if not exists public.products (
   id text primary key,
   sku text unique not null,
@@ -70,8 +70,29 @@ create table if not exists public.products (
   price numeric(10, 2) not null check (price >= 0),
   availability text not null default 'In Stock',
   stock_count integer default 25,
+  image_url text default '',
   updated_at timestamptz default now()
 );
+
+alter table public.products add column if not exists image_url text default '';
+
+-- Seed / sync the 10 official Innomentis kits (adjust prices anytime from Admin -> Inventory & Pricing)
+insert into public.products (id, sku, name, category, price, availability, stock_count, image_url) values
+  ('prod-kit-01', 'INM-KIT-001', 'Electric Car Model Kit (Beginner)', 'Beginner', 799, 'In Stock', 25, 'images/products/electric-car-kit.svg'),
+  ('prod-kit-02', 'INM-KIT-002', 'Solar-Powered Car Kit (Beginner)', 'Beginner', 899, 'In Stock', 25, 'images/products/solar-car-kit.svg'),
+  ('prod-kit-03', 'INM-KIT-003', 'Line Follower Robot Kit (Intermediate)', 'Intermediate', 1899, 'In Stock', 25, 'images/products/line-follower-kit.svg'),
+  ('prod-kit-04', 'INM-KIT-004', 'Obstacle Avoiding Robot Kit (Intermediate)', 'Intermediate', 2199, 'In Stock', 25, 'images/products/obstacle-avoiding-kit.svg'),
+  ('prod-kit-05', 'INM-KIT-005', 'Bluetooth-Controlled Robot Car (Intermediate)', 'Intermediate', 1999, 'In Stock', 25, 'images/products/bluetooth-car-kit.svg'),
+  ('prod-kit-06', 'INM-KIT-006', 'Smart Dustbin Kit (Intermediate)', 'Intermediate', 1599, 'In Stock', 25, 'images/products/smart-dustbin-kit.svg'),
+  ('prod-kit-07', 'INM-KIT-007', 'Automatic Plant Watering Kit (Intermediate)', 'Intermediate', 1799, 'In Stock', 25, 'images/products/plant-watering-kit.svg'),
+  ('prod-kit-08', 'INM-KIT-008', 'Smart Home Model Kit (Intermediate)', 'Intermediate', 2299, 'In Stock', 25, 'images/products/smart-home-kit.svg'),
+  ('prod-kit-09', 'INM-KIT-009', 'Mini Arcade Game Console (Intermediate)', 'Intermediate', 2499, 'In Stock', 25, 'images/products/mini-arcade-console.svg'),
+  ('prod-kit-10', 'INM-KIT-010', 'Electronic Security Alarm Kit (Beginner–Intermediate)', 'Beginner–Intermediate', 1199, 'In Stock', 25, 'images/products/security-alarm-kit.svg')
+on conflict (id) do update set
+  sku = excluded.sku,
+  name = excluded.name,
+  category = excluded.category,
+  image_url = coalesce(nullif(public.products.image_url, ''), excluded.image_url);
 
 -- 4. ADMIN HELPER FUNCTION
 create or replace function public.is_store_admin()
@@ -206,6 +227,13 @@ begin
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'store_events'
   ) then
     alter publication supabase_realtime add table public.store_events;
+  end if;
+
+  if not exists (
+    select 1 from pg_publication_tables
+    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'products'
+  ) then
+    alter publication supabase_realtime add table public.products;
   end if;
 end $$;
 
