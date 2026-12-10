@@ -4,8 +4,8 @@
  */
 
 (function () {
-  const SUPABASE_URL = window.SUPABASE_URL || "https://cmtjafyzvkfgiqxnwpek.supabase.co";
-  const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNtdGphZnl6dmtmZ2lxeG53cGVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MDQ5ODYsImV4cCI6MjEwMzk4MDk4Nn0.G598A7fubanb9FNaQqSCyClYIvJ3AR_V0PhUxTMRWA0";
+  const SUPABASE_URL = window.SUPABASE_URL || "https://uvkusgoihklwfnlsycoc.supabase.co";
+  const SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "sb_publishable_CYE5g64NUrC8tDSh_N5d0A_7DztoAht";
 
   const CUSTOMER_SESSION_KEY = "innomentis_customer_session_v1";
   const ADMIN_SESSION_KEY = "innomentis_admin_session_v1";
@@ -58,11 +58,18 @@
         headers["Authorization"] = `Bearer ${token}`;
       }
 
-      const res = await fetch(`${this.url}/auth/v1${path}`, {
-        method,
-        headers,
-        body: body ? JSON.stringify(body) : undefined
-      });
+      let res;
+      try {
+        res = await fetch(`${this.url}/auth/v1${path}`, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined
+        });
+      } catch (networkErr) {
+        throw new Error(
+          `Cannot reach Supabase (${this.url}). Verify your Project URL in js/store-auth.js and js/store-db.js, or check your network.`
+        );
+      }
 
       let data = {};
       try {
@@ -273,7 +280,8 @@
     }
 
     /**
-     * Build Supabase REST headers using the best available JWT (admin, customer, or anon)
+     * Build Supabase REST headers using the best available JWT (admin, customer, or anon JWT).
+     * Note: sb_publishable_ keys must be sent in apikey only, not as a Bearer JWT.
      */
     async getRestHeaders({ preferAdmin = false } = {}) {
       let token = null;
@@ -283,15 +291,18 @@
       if (!token) {
         token = await this.getCustomerAccessToken();
       }
-      if (!token) {
-        token = this.anonKey;
+
+      const headers = {
+        "Content-Type": "application/json",
+        "apikey": this.anonKey
+      };
+
+      const bearerToken = token || (this.anonKey && this.anonKey.split(".").length === 3 ? this.anonKey : null);
+      if (bearerToken) {
+        headers["Authorization"] = `Bearer ${bearerToken}`;
       }
 
-      return {
-        "Content-Type": "application/json",
-        "apikey": this.anonKey,
-        "Authorization": `Bearer ${token}`
-      };
+      return headers;
     }
   }
 

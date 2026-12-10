@@ -5,8 +5,8 @@
  */
 
 (function () {
-  window.SUPABASE_URL = window.SUPABASE_URL || "https://cmtjafyzvkfgiqxnwpek.supabase.co";
-  window.SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNtdGphZnl6dmtmZ2lxeG53cGVrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg0MDQ5ODYsImV4cCI6MjEwMzk4MDk4Nn0.G598A7fubanb9FNaQqSCyClYIvJ3AR_V0PhUxTMRWA0";
+  window.SUPABASE_URL = window.SUPABASE_URL || "https://uvkusgoihklwfnlsycoc.supabase.co";
+  window.SUPABASE_ANON_KEY = window.SUPABASE_ANON_KEY || "sb_publishable_CYE5g64NUrC8tDSh_N5d0A_7DztoAht";
 
   const LOCAL_STORAGE_PRODUCTS_KEY = "innomentis_store_products_v1";
   const LOCAL_STORAGE_ORDERS_KEY = "innomentis_store_orders_v1";
@@ -66,15 +66,23 @@
       } catch (e) {}
     }
 
+    _getAnonHeaders(extra = {}) {
+      const key = window.SUPABASE_ANON_KEY;
+      const headers = {
+        "apikey": key,
+        ...extra
+      };
+      if (key && key.split(".").length === 3) {
+        headers["Authorization"] = `Bearer ${key}`;
+      }
+      return headers;
+    }
+
     async _getHeaders({ preferAdmin = false } = {}) {
       if (window.StoreAuth) {
         return await window.StoreAuth.getRestHeaders({ preferAdmin });
       }
-      return {
-        "Content-Type": "application/json",
-        "apikey": window.SUPABASE_ANON_KEY,
-        "Authorization": `Bearer ${window.SUPABASE_ANON_KEY}`
-      };
+      return this._getAnonHeaders({ "Content-Type": "application/json" });
     }
 
     getSettings() {
@@ -93,10 +101,7 @@
 
       try {
         const res = await fetch(`${url}/rest/v1/store_settings?id=eq.default&select=*`, {
-          headers: {
-            "apikey": key,
-            "Authorization": `Bearer ${key}`
-          }
+          headers: this._getAnonHeaders()
         });
         if (res.ok) {
           const rows = await res.json();
@@ -163,10 +168,7 @@
 
       try {
         const res = await fetch(`${url}/rest/v1/products?select=id,price,availability,stock_count`, {
-          headers: {
-            "apikey": key,
-            "Authorization": `Bearer ${key}`
-          }
+          headers: this._getAnonHeaders()
         });
         if (res.ok) {
           const liveRows = await res.json();
@@ -728,12 +730,10 @@
       try {
         await fetch(`${url}/rest/v1/store_events`, {
           method: "POST",
-          headers: {
+          headers: this._getAnonHeaders({
             "Content-Type": "application/json",
-            "apikey": key,
-            "Authorization": `Bearer ${key}`,
             "Prefer": "return=minimal"
-          },
+          }),
           body: JSON.stringify({
             event_type: eventType,
             product_id: String(details.product_id || ""),
